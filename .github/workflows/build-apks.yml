@@ -3,6 +3,17 @@ name: Build Android Releases
 on:
   push:
     branches: [main]
+    # Skipped only when every changed file is in this list: android/ and the
+    # shared files (lib/, assets/, pubspec...) still build.
+    paths-ignore:
+      - 'ios/**'
+      - '.github/workflows/ios-idroid.yml'
+      - 'macos/**'
+      - 'linux/**'
+      - 'windows/**'
+      - 'web/**'
+      - 'store/**'
+      - '**/*.md'
   workflow_dispatch:
 
 permissions:
