@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -71,7 +72,10 @@ class PushNotificationService {
   PushNotificationService._();
   static final PushNotificationService instance = PushNotificationService._();
 
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  // Read lazily: FirebaseMessaging.instance throws when Firebase wasn't
+  // initialized (see main.dart).
+  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+  bool get _available => Firebase.apps.isNotEmpty;
 
   /// Called once at startup after login - registers the device token with
   /// the backend and wires up message listeners. Safe to call multiple
@@ -79,6 +83,8 @@ class PushNotificationService {
   Future<void> init({
     required Future<void> Function(String token) onTokenReady,
   }) async {
+    if (!_available) return;
+
     final settings = await _messaging.requestPermission(
       alert: true,
       badge: true,
@@ -106,6 +112,7 @@ class PushNotificationService {
   }
 
   Future<void> deleteToken() async {
+    if (!_available) return;
     try {
       await _messaging.deleteToken();
     } catch (e) {

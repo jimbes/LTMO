@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -322,43 +323,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   style: const TextStyle(color: Colors.white, fontSize: 16),
                 ),
               ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  const Expanded(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'ou',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.inkTertiary,
+              // No Google OAuth client is configured for iOS, so the flow
+              // can't work there: e-mail and password only.
+              if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'ou',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.inkTertiary,
+                        ),
                       ),
                     ),
+                    const Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    side: BorderSide(color: AppColors.border1),
                   ),
-                  const Expanded(child: Divider()),
-                ],
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: BorderSide(color: AppColors.border1),
+                  onPressed: _googleSigningIn ? null : _handleGoogleSignIn,
+                  icon: _googleSigningIn
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.g_mobiledata, size: 24),
+                  label: Text(
+                    _isLogin
+                        ? 'Continuer avec Google'
+                        : 'S\'inscrire avec Google',
+                    style: const TextStyle(fontSize: 15),
+                  ),
                 ),
-                onPressed: _googleSigningIn ? null : _handleGoogleSignIn,
-                icon: _googleSigningIn
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.g_mobiledata, size: 24),
-                label: Text(
-                  _isLogin
-                      ? 'Continuer avec Google'
-                      : 'S\'inscrire avec Google',
-                  style: const TextStyle(fontSize: 15),
-                ),
-              ),
+              ],
               const SizedBox(height: 16),
               TextButton(
                 onPressed: () {
