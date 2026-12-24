@@ -69,8 +69,15 @@ void main() async {
   if (!kIsWeb) {
     await LocalNotificationService.instance.init();
 
-    await Firebase.initializeApp();
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    // Push is optional: without Firebase client config (iOS build with no
+    // GoogleService-Info.plist) the app must still start, with local
+    // reminders only. PushNotificationService checks Firebase.apps.
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      debugPrint('Push disabled, Firebase unavailable: $e');
+    }
   }
 
   wireAuthProviderNavigation();

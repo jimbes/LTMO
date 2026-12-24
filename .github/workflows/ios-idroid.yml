@@ -1,0 +1,114 @@
+name: Build unsigned iOS IPA (iDroid)
+
+# Manual only. The IPA is unsigned: no certificate, profile, Team ID or secret.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version
+
+      # Same Flutter version as build-apks.yml.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.3'
+          channel: stable
+
+      - run: flutter pub get
+
+      # Errors fail the build; the existing warnings and infos stay visible.
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - run: flutter test
+
+      # Never "flutter build ipa": that one is meant for a signed archive.
+      - name: Build (device, release, unsigned)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry app-idroid.ipa Payload
+
+      - name: Check IPA
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+
+          mkdir check
+          unzip -q app-idroid.ipa -d check
+
+          shopt -s nullglob dotglob
+          entries=(check/Payload/*)
+          [ "${#entries[@]}" -eq 1 ] || fail "Payload/ must contain exactly one entry, found ${#entries[@]}"
+          app="${entries[0]}"
+          [[ "$app" == *.app && -d "$app" ]] || fail "Payload/ does not contain an .app bundle"
+
+          plist="$app/Info.plist"
+          read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist" 2>/dev/null || true; }
+          bundle_id=$(read_key CFBundleIdentifier)
+          executable=$(read_key CFBundleExecutable)
+          [ -n "$bundle_id" ] || fail "Info.plist has no CFBundleIdentifier"
+          [ -n "$executable" ] || fail "Info.plist has no CFBundleExecutable"
+          [ -f "$app/$executable" ] || fail "Main executable $executable is missing"
+
+          archs=$(lipo -archs "$app/$executable")
+          echo "Architectures: $archs"
+          [[ " $archs " == *" arm64 "* ]] || fail "Main executable has no arm64 slice"
+
+          build_info=$(xcrun vtool -show-build "$app/$executable")
+          echo "$build_info"
+          grep -Eq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' <<<"$build_info" \
+            || fail "Executable is not built for the IOS platform"
+          if grep -q 'IOSSIMULATOR' <<<"$build_info"; then
+            fail "Executable is built for the simulator"
+          fi
+
+          echo "OK: $bundle_id ($executable)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-idroid
+          path: app-idroid.ipa
+          if-no-files-found: error
+
+  # Publishes the IPA on the Releases page. Kept separate so that only this
+  # job can write to the repository; the build above stays read-only.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-idroid
+
+      # Own tag series and pre-release, never "latest": the Android releases
+      # (v0.1.x) stay the ones the repository puts forward.
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ios-idroid-${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          gh release create "$TAG" app-idroid.ipa \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease --latest=false \
+            --title "LTMO iOS (iDroid) #${{ github.run_number }}" \
+            --notes "IPA iOS non signé, pour test dans iDroid uniquement. Notifications push et connexion Google indisponibles."
