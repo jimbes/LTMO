@@ -12,19 +12,15 @@ Future<void> _pumpLogin(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Android offers Google sign-in', (tester) async {
+  testWidgets('login offers Google sign-in', (tester) async {
     await _pumpLogin(tester);
 
     expect(find.text('Se connecter'), findsWidgets);
     expect(find.text('Continuer avec Google'), findsOneWidget);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
-
-  testWidgets('iOS hides Google sign-in', (tester) async {
-    await _pumpLogin(tester);
-
-    expect(find.text('Se connecter'), findsWidgets);
-    expect(find.text('Continuer avec Google'), findsNothing);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  }, variant: const TargetPlatformVariant({
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  }));
 
   test('push is skipped when Firebase is not configured', () async {
     var registered = false;

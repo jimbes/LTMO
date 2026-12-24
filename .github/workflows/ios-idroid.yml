@@ -1,7 +1,20 @@
 name: Build unsigned iOS IPA (iDroid)
 
-# Manual only. The IPA is unsigned: no certificate, profile, Team ID or secret.
+# The IPA is unsigned: no certificate, profile, Team ID or secret.
 on:
+  push:
+    branches: [main]
+    # Skipped only when every changed file is in this list: ios/ and the
+    # shared files (lib/, assets/, pubspec...) still build.
+    paths-ignore:
+      - 'android/**'
+      - '.github/workflows/build-apks.yml'
+      - 'macos/**'
+      - 'linux/**'
+      - 'windows/**'
+      - 'web/**'
+      - 'store/**'
+      - '**/*.md'
   workflow_dispatch:
 
 permissions:
@@ -111,4 +124,4 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease --latest=false \
             --title "LTMO iOS (iDroid) #${{ github.run_number }}" \
-            --notes "IPA iOS non signé, pour test dans iDroid uniquement. Notifications push et connexion Google indisponibles."
+            --notes "IPA iOS non signé, pour test dans iDroid uniquement. Notifications push indisponibles."

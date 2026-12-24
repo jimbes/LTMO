@@ -24,6 +24,25 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Google Sign-In. The iOS plugin ignores the Dart serverClientId when
+	     there's no GoogleService-Info.plist, so both IDs live here. The
+	     server ID must match _googleServerClientId in login_screen.dart and
+	     the backend's GOOGLE_CLIENT_ID. Client IDs are not secrets. -->
+	<key>GIDClientID</key>
+	<string>362475867876-jhhp2snm2nad1age1cnmn1rh6ul798nk.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>362475867876-v77kbb0udncs1bf90kjprscnfquhljod.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.362475867876-jhhp2snm2nad1age1cnmn1rh6ul798nk</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
