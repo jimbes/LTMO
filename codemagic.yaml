@@ -1,0 +1,62 @@
+# Backup for .github/workflows/ios-idroid.yml when GitHub has no macOS runner.
+# Manual start only (no "triggering" section). Unsigned IPA: no certificate,
+# profile, Team ID or secret.
+workflows:
+  ios-idroid:
+    name: iOS non signé (iDroid)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      flutter: 3.44.3
+      xcode: '26.6'
+    scripts:
+      - name: Get packages
+        script: flutter pub get
+      - name: Analyze
+        script: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Test
+        script: flutter test
+      # Never "flutter build ipa": that one is meant for a signed archive.
+      - name: Build (device, release, unsigned)
+        script: flutter build ios --release --no-codesign
+      - name: Package and check IPA
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          fail() { echo "ERROR: $1"; exit 1; }
+
+          rm -rf Payload check app-idroid.ipa
+          mkdir Payload check
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry app-idroid.ipa Payload
+          unzip -q app-idroid.ipa -d check
+
+          shopt -s nullglob dotglob
+          entries=(check/Payload/*)
+          [ "${#entries[@]}" -eq 1 ] || fail "Payload/ must contain exactly one entry, found ${#entries[@]}"
+          app="${entries[0]}"
+          [[ "$app" == *.app && -d "$app" ]] || fail "Payload/ does not contain an .app bundle"
+
+          plist="$app/Info.plist"
+          read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist" 2>/dev/null || true; }
+          bundle_id=$(read_key CFBundleIdentifier)
+          executable=$(read_key CFBundleExecutable)
+          [ -n "$bundle_id" ] || fail "Info.plist has no CFBundleIdentifier"
+          [ -n "$executable" ] || fail "Info.plist has no CFBundleExecutable"
+          [ -f "$app/$executable" ] || fail "Main executable $executable is missing"
+
+          archs=$(lipo -archs "$app/$executable")
+          echo "Architectures: $archs"
+          [[ " $archs " == *" arm64 "* ]] || fail "Main executable has no arm64 slice"
+
+          build_info=$(xcrun vtool -show-build "$app/$executable")
+          echo "$build_info"
+          grep -Eq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' <<<"$build_info" \
+            || fail "Executable is not built for the IOS platform"
+          if grep -q 'IOSSIMULATOR' <<<"$build_info"; then
+            fail "Executable is built for the simulator"
+          fi
+
+          echo "OK: $bundle_id ($executable)"
+    artifacts:
+      - app-idroid.ipa
